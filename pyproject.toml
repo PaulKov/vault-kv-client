@@ -1,0 +1,41 @@
+[build-system]
+requires = ["uv_build>=0.9.18,<0.10.0"]
+build-backend = "uv_build"
+
+[project]
+name = "vault-client"
+version = "0.0.0"
+description = "HashiCorp Vault KV v1/v2 helper library (hvac wrapper)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "hvac>=2.0,<3.0",
+]
+
+[project.optional-dependencies]
+airflow = [
+  # Optional: only if you want to rely on Airflow Variables provider at runtime.
+  # Prefer NOT to install this unless needed.
+  "apache-airflow>=2.7",
+]
+dev = [
+  "pytest>=8",
+  "ruff>=0.6",
+  "mypy>=1.10",
+  "types-requests",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.mypy]
+python_version = "3.10"
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = false
+disallow_untyped_defs = false
+no_implicit_optional = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
