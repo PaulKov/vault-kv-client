@@ -19,6 +19,7 @@ stages:
 
 default:
   image: python:3.12-slim
+  tags: [werf-2-stable-data-platform]
   before_script:
     - set -euo pipefail
     - python -V
