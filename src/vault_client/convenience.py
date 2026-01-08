@@ -23,33 +23,46 @@ def _get_env_or_airflow(key: str, default: Optional[str] = None) -> Optional[str
 def get_default_manager() -> VaultManager:
     """Create a lazily-initialized global manager from ENV / Airflow Variables.
 
-    Reads:
-      VAULT_ADDR, VAULT_VERIFY, VAULT_NAMESPACE,
-      VAULT_TOKEN or (VAULT_ROLE_ID + VAULT_SECRET_ID)
+    Reads (ENV first, then Airflow Variables as a fallback):
+      Connection:
+        VAULT_ADDR, VAULT_NAMESPACE
+        VAULT_SKIP_VERIFY / VAULT_CACERT / VAULT_CACERT_BYTES / VAULT_VERIFY
+      Auth (one of):
+        VAULT_TOKEN
+        Kubernetes auth: VAULT_AUTH_METHOD + VAULT_ROLE + VAULT_PATH (+ optional VAULT_JWT/VAULT_JWT_FILE)
+        AppRole: VAULT_ROLE_ID + VAULT_SECRET_ID
     """
     global _DEFAULT_VM
     if _DEFAULT_VM is not None:
         return _DEFAULT_VM
 
-    addr = _get_env_or_airflow("VAULT_ADDR")
-    if not addr:
-        raise VaultNotConfiguredError("VAULT_ADDR is not set")
+    # 1) Prefer ENV (Deckhouse/Helm friendly)
+    settings = settings_from_env()
+    auth = auth_from_env()
 
-    verify_raw = _get_env_or_airflow("VAULT_VERIFY", default="true")
-    verify = str(verify_raw).strip().lower() not in {"0", "false", "no", "off"}
-    namespace = _get_env_or_airflow("VAULT_NAMESPACE")
+    # 2) Fallback to Airflow Variables (legacy patterns)
+    if settings is None:
+        addr = _get_env_or_airflow("VAULT_ADDR")
+        if not addr:
+            raise VaultNotConfiguredError("VAULT_ADDR is not set")
+        namespace = _get_env_or_airflow("VAULT_NAMESPACE")
+        # Only the simple boolean verify is supported for Airflow Variables fallback.
+        verify_raw = _get_env_or_airflow("VAULT_VERIFY", default="true")
+        verify = str(verify_raw).strip().lower() not in {"0", "false", "no", "off"}
+        settings = VaultSettings(addr=addr, verify=verify, namespace=namespace)
 
-    token = _get_env_or_airflow("VAULT_TOKEN")
-    role_id = _get_env_or_airflow("VAULT_ROLE_ID")
-    secret_id = _get_env_or_airflow("VAULT_SECRET_ID")
-
-    settings = VaultSettings(addr=addr, verify=verify, namespace=namespace)
-    if token:
-        auth = VaultAuth(token=token)
-    elif role_id and secret_id:
-        auth = VaultAuth(approle=(role_id, secret_id))
-    else:
-        raise VaultNotConfiguredError("Set VAULT_TOKEN or VAULT_ROLE_ID+VAULT_SECRET_ID")
+    if auth is None:
+        token = _get_env_or_airflow("VAULT_TOKEN")
+        role_id = _get_env_or_airflow("VAULT_ROLE_ID")
+        secret_id = _get_env_or_airflow("VAULT_SECRET_ID")
+        if token:
+            auth = VaultAuth(token=token)
+        elif role_id and secret_id:
+            auth = VaultAuth(approle=(role_id, secret_id))
+        else:
+            raise VaultNotConfiguredError(
+                "Set VAULT_TOKEN, or Kubernetes auth (VAULT_ROLE+VAULT_PATH), or VAULT_ROLE_ID+VAULT_SECRET_ID"
+            )
 
     _DEFAULT_VM = VaultManager(settings=settings, auth=auth)
     return _DEFAULT_VM
