@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import Any, Dict, Optional, Tuple
 
 from .errors import SecretNotFoundError, VaultDependencyError
-from .settings import VaultAuth, VaultSettings
+from .settings import VaultAuth, VaultKubernetesAuth, VaultSettings
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +65,24 @@ class VaultManager:
 
         if self.auth.token:
             c.token = self.auth.token
+        elif self.auth.kubernetes:
+            ka: VaultKubernetesAuth = self.auth.kubernetes
+            jwt = ka.jwt
+            if not jwt:
+                try:
+                    with open(ka.jwt_file, "r", encoding="utf-8") as f:
+                        jwt = f.read().strip()
+                except FileNotFoundError as e:
+                    raise VaultDependencyError(
+                        f"Kubernetes JWT file not found: {ka.jwt_file}. "
+                        "Are you running inside Kubernetes with a ServiceAccount token mounted?"
+                    ) from e
+
+            c.auth.kubernetes.login(
+                role=ka.role,
+                jwt=jwt,
+                mount_point=ka.mount_point,
+            )
         elif self.auth.approle:
             role_id, secret_id = self.auth.approle
             c.auth.approle.login(role_id=role_id, secret_id=secret_id)
@@ -160,7 +178,7 @@ class VaultManager:
         mp = mount_point.strip("/")
         p = path.strip("/")
         kv_api, ver = self._get_kv_api(mp, kv_version)
-
+        
         try:
             if self.cache_enabled:
                 resp = self._cached_read(ver, mp, p, raise_on_deleted_version)

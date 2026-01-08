@@ -1,8 +1,6 @@
 # vault-client — HashiCorp Vault helper library (KV v1/v2)
 
 `vault-client` — небольшой и практичный пакет для работы с HashiCorp Vault на базе `hvac`.
-Он предназначен для переиспользования в разных проектах (например `dpone`, деплоеры Superset и т.п.)
-без копирования кода между репозиториями.
 
 - PyPI package name: **vault-client**
 - Import name: **vault_client**

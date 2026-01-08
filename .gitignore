@@ -7,3 +7,5 @@ build/
 .uv/
 .cache/
 .pytest_cache/
+.test/
+.vscode/
