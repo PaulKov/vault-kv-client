@@ -5,6 +5,33 @@ import pytest
 from vault_client.providers.env import auth_from_env, settings_from_env
 
 
+@pytest.fixture(autouse=True)
+def clean_vault_env(monkeypatch):
+    for key in [
+        "VAULT_ADDR",
+        "VAULT_SERVER_URL",
+        "VAULT_VERIFY",
+        "VAULT_NAMESPACE",
+        "VAULT_SKIP_VERIFY",
+        "VAULT_CACERT",
+        "VAULT_CACERT_BYTES",
+        "VAULT_TOKEN",
+        "VAULT_ROLE_ID",
+        "VAULT_SECRET_ID",
+        "VAULT_AUTH_METHOD",
+        "VAULT_ROLE",
+        "VAULT_PATH",
+        "VAULT_JWT",
+        "VAULT_JWT_FILE",
+        "VAULT_AUTH_ROLE",
+        "VAULT_AUTH_PATH",
+        "VAULT_ID_TOKEN",
+        "VAULT_JWT_ENV_VAR",
+        "CI_JOB_JWT",
+    ]:
+        monkeypatch.delenv(key, raising=False)
+
+
 def test_settings_from_env_supports_gitlab_server_url(monkeypatch):
     monkeypatch.setenv("VAULT_SERVER_URL", "https://vault.example")
 
