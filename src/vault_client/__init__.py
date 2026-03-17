@@ -13,13 +13,14 @@ from .errors import (
     VaultNotConfiguredError,
 )
 from .manager import VaultManager
-from .settings import VaultAuth, VaultSettings
+from .settings import VaultAuth, VaultJWTAuth, VaultSettings
 from .convenience import get_creds, get_default_manager
 
 __all__ = [
     "VaultManager",
     "VaultSettings",
     "VaultAuth",
+    "VaultJWTAuth",
     "VaultClientError",
     "VaultNotConfiguredError",
     "VaultDependencyError",

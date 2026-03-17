@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import logging
 from functools import lru_cache
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional
 
 from .errors import SecretNotFoundError, VaultDependencyError
-from .settings import VaultAuth, VaultKubernetesAuth, VaultSettings
+from .settings import VaultAuth, VaultJWTAuth, VaultKubernetesAuth, VaultSettings
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +24,7 @@ class VaultManager:
 
     Features:
     - Auto-detect KV engine version per mount point (cached in-memory)
-    - Token and AppRole auth
+    - Token, AppRole, Kubernetes, and Vault JWT auth
     - Namespace support
     - Optional read cache (LRU)
     """
@@ -56,6 +56,22 @@ class VaultManager:
             self._client = self._init_client()
         return self._client
 
+    @staticmethod
+    def _read_auth_token_file(path: str, missing_message: str) -> str:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                return f.read().strip()
+        except FileNotFoundError as e:
+            raise VaultDependencyError(missing_message) from e
+
+    @staticmethod
+    def _jwt_login_without_role(client: "hvac.Client", mount_point: str, jwt: str) -> None:
+        mount = mount_point.strip("/")
+        client.adapter.login(
+            url=f"/v1/auth/{mount}/login",
+            json={"jwt": jwt},
+        )
+
     def _init_client(self) -> "hvac.Client":
         c = hvac.Client(
             url=self.settings.addr,
@@ -69,20 +85,37 @@ class VaultManager:
             ka: VaultKubernetesAuth = self.auth.kubernetes
             jwt = ka.jwt
             if not jwt:
-                try:
-                    with open(ka.jwt_file, "r", encoding="utf-8") as f:
-                        jwt = f.read().strip()
-                except FileNotFoundError as e:
-                    raise VaultDependencyError(
-                        f"Kubernetes JWT file not found: {ka.jwt_file}. "
-                        "Are you running inside Kubernetes with a ServiceAccount token mounted?"
-                    ) from e
+                jwt = self._read_auth_token_file(
+                    ka.jwt_file,
+                    f"Kubernetes JWT file not found: {ka.jwt_file}. "
+                    "Are you running inside Kubernetes with a ServiceAccount token mounted?",
+                )
 
             c.auth.kubernetes.login(
                 role=ka.role,
                 jwt=jwt,
                 mount_point=ka.mount_point,
             )
+        elif self.auth.jwt:
+            ja: VaultJWTAuth = self.auth.jwt
+            jwt = ja.jwt
+            if not jwt and ja.jwt_file:
+                jwt = self._read_auth_token_file(
+                    ja.jwt_file,
+                    f"Vault JWT file not found: {ja.jwt_file}.",
+                )
+
+            if not jwt:
+                raise VaultDependencyError("Vault JWT authentication requires a JWT or jwt_file")
+
+            if ja.role:
+                c.auth.jwt.jwt_login(
+                    role=ja.role,
+                    jwt=jwt,
+                    path=ja.mount_point,
+                )
+            else:
+                self._jwt_login_without_role(c, ja.mount_point, jwt)
         elif self.auth.approle:
             role_id, secret_id = self.auth.approle
             c.auth.approle.login(role_id=role_id, secret_id=secret_id)

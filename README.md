@@ -14,6 +14,8 @@
 - Аутентификация:
   - `token`
   - `AppRole` (role_id + secret_id)
+  - `Kubernetes` auth
+  - `Vault JWT/OIDC` auth backend (например, GitLab ID token -> Vault token)
 - `namespace` (Vault Enterprise)
 - Высокоуровневые операции:
   - `get_secret`
@@ -92,7 +94,7 @@ settings = VaultSettings(
     namespace=None,  # или "your-namespace" для enterprise
 )
 
-auth = VaultAuth(token="s.xxxxx")  # или VaultAuth(approle=(role_id, secret_id))
+auth = VaultAuth(token="s.xxxxx")
 
 vm = VaultManager(settings=settings, auth=auth)
 
@@ -100,31 +102,17 @@ secret = vm.get_secret("kv", "path/to/secret")
 print(secret["username"])
 ```
 
-### 2) AppRole
+### 2) Аутентификация
 
-```python
-auth = VaultAuth(approle=("ROLE_ID", "SECRET_ID"))
-vm = VaultManager(settings=settings, auth=auth)
-```
+Поддерживаемые auth methods:
+- `token`
+- `approle`
+- `kubernetes`
+- `jwt`
 
-### 3) Удобный default manager (ENV / Airflow Variables)
-
-> Это удобство для быстрых сценариев и Airflow. В больших проектах лучше делать явную
-> инициализацию и DI.
-
-Поддерживаемые ключи:
-- `VAULT_ADDR`
-- `VAULT_VERIFY` (true/false/0/1)
-- `VAULT_NAMESPACE`
-- `VAULT_TOKEN` **или**
-- `VAULT_ROLE_ID` + `VAULT_SECRET_ID`
-
-```python
-from vault_client import get_default_manager
-
-vm = get_default_manager()
-secret = vm.get_secret("kv", "path/to/secret")
-```
+Подробные примеры для всех способов аутентификации, `ENV/get_default_manager()`,
+GitLab CI и ограничения Airflow fallback вынесены в
+[docs/auth-methods.md](docs/auth-methods.md).
 
 ---
 
@@ -156,6 +144,7 @@ secret = vm.get_secret("kv", "path/to/secret")
 
 - **Не логируйте значения секретов.**
 - Используйте **deploy token** или **project access token** с минимальными правами.
+- Для GitLab CI передавайте в Vault именно ID token/JWT и настраивайте Vault JWT auth backend.
 - Делайте зависимости на пакет версионно (`>=0.2,<0.3`), чтобы защититься от случайных breaking changes.
 
 ---
