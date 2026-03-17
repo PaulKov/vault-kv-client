@@ -14,6 +14,8 @@
 - Аутентификация:
   - `token`
   - `AppRole` (role_id + secret_id)
+  - `Kubernetes` auth
+  - `Vault JWT/OIDC` auth backend (например, GitLab ID token -> Vault token)
 - `namespace` (Vault Enterprise)
 - Высокоуровневые операции:
   - `get_secret`
@@ -107,16 +109,41 @@ auth = VaultAuth(approle=("ROLE_ID", "SECRET_ID"))
 vm = VaultManager(settings=settings, auth=auth)
 ```
 
-### 3) Удобный default manager (ENV / Airflow Variables)
+### 3) Vault JWT auth backend
+
+```python
+from vault_client import VaultAuth, VaultJWTAuth
+
+auth = VaultAuth(
+    jwt=VaultJWTAuth(
+        role="gitlab-role",
+        mount_point="jwt",
+        jwt="eyJhbGciOi...",
+    )
+)
+vm = VaultManager(settings=settings, auth=auth)
+```
+
+Если на auth mount в Vault настроен `default_role`, `role` можно не передавать:
+
+```python
+auth = VaultAuth(jwt=VaultJWTAuth(mount_point="jwt", jwt="eyJhbGciOi..."))
+```
+
+### 4) Удобный default manager (ENV / Airflow Variables)
 
 > Это удобство для быстрых сценариев и Airflow. В больших проектах лучше делать явную
 > инициализацию и DI.
 
 Поддерживаемые ключи:
-- `VAULT_ADDR`
+- `VAULT_ADDR` или `VAULT_SERVER_URL`
 - `VAULT_VERIFY` (true/false/0/1)
 - `VAULT_NAMESPACE`
 - `VAULT_TOKEN` **или**
+- `VAULT_AUTH_METHOD=jwt` + `VAULT_JWT` / `VAULT_ID_TOKEN` / `VAULT_JWT_ENV_VAR` / `VAULT_JWT_FILE`
+  - опционально: `VAULT_AUTH_ROLE`
+  - path: `VAULT_PATH` или `VAULT_AUTH_PATH`
+- `VAULT_ROLE` + `VAULT_PATH` для Kubernetes auth **или**
 - `VAULT_ROLE_ID` + `VAULT_SECRET_ID`
 
 ```python
@@ -124,6 +151,24 @@ from vault_client import get_default_manager
 
 vm = get_default_manager()
 secret = vm.get_secret("kv", "path/to/secret")
+```
+
+### 5) GitLab CI -> Vault JWT
+
+Ниже пример именно для Vault JWT/OIDC auth backend, а не Kubernetes auth с JWT:
+
+```yaml
+job:
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: https://vault.example.com
+  variables:
+    VAULT_SERVER_URL: https://vault.example.com
+    VAULT_AUTH_METHOD: jwt
+    VAULT_AUTH_PATH: jwt
+    VAULT_AUTH_ROLE: gitlab-role
+  script:
+    - python -c "from vault_client import get_default_manager; print(get_default_manager().get_secret('kv', 'path/to/secret'))"
 ```
 
 ---
@@ -156,6 +201,7 @@ secret = vm.get_secret("kv", "path/to/secret")
 
 - **Не логируйте значения секретов.**
 - Используйте **deploy token** или **project access token** с минимальными правами.
+- Для GitLab CI передавайте в Vault именно ID token/JWT и настраивайте Vault JWT auth backend.
 - Делайте зависимости на пакет версионно (`>=0.2,<0.3`), чтобы защититься от случайных breaking changes.
 
 ---
