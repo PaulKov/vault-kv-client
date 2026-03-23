@@ -11,6 +11,9 @@
 Важно:
 - в `VaultAuth(...)` можно указывать только один метод аутентификации за раз
 - `jwt` здесь означает Vault JWT/OIDC auth backend, а не Kubernetes auth с JWT service account token
+- для Kubernetes auth через ENV каноническое значение `VAULT_AUTH_METHOD` теперь `k8s`
+- `VAULT_AUTH_METHOD=kubernetes` продолжает работать как alias
+- legacy-конфиг `VAULT_AUTH_METHOD=jwt` вместе с `VAULT_ROLE` и `VAULT_PATH` временно поддерживается как мостик для старых Airflow deployment'ов, но считается deprecated
 
 ## 1. Явная инициализация через Python API
 
@@ -164,9 +167,15 @@ export VAULT_SECRET_ID="SECRET_ID"
 
 ```bash
 export VAULT_ADDR="https://vault.example.com"
-export VAULT_AUTH_METHOD="kubernetes"
+export VAULT_AUTH_METHOD="k8s"
 export VAULT_ROLE="app-role"
 export VAULT_PATH="k8s"
+```
+
+Поддерживается и явный alias:
+
+```bash
+export VAULT_AUTH_METHOD="kubernetes"
 ```
 
 Если Kubernetes service account token лежит не в дефолтном файле, можно передать его явно:
@@ -180,6 +189,16 @@ export VAULT_JWT="k8s-service-account-jwt"
 ```bash
 export VAULT_JWT_FILE="/path/to/token"
 ```
+
+Legacy bridge для старых deployment'ов Airflow:
+
+```bash
+export VAULT_AUTH_METHOD="jwt"
+export VAULT_ROLE="app-role"
+export VAULT_PATH="k8s"
+```
+
+Такой конфиг по-прежнему будет распознан как Kubernetes auth, но библиотека выдаст `FutureWarning` и рекомендует перейти на `VAULT_AUTH_METHOD=k8s`.
 
 ### ENV для Vault JWT auth
 
@@ -208,6 +227,7 @@ export VAULT_JWT_ENV_VAR="GITLAB_VAULT_JWT"
 - если задан `VAULT_TOKEN`, он имеет приоритет над JWT auth
 - для JWT-сценария используйте `VAULT_AUTH_ROLE`, а не `VAULT_ROLE`
 - `VAULT_ROLE` относится к Kubernetes auth
+- `VAULT_AUTH_METHOD=jwt` вместе с `VAULT_ROLE` поддерживается только как deprecated legacy bridge для Kubernetes auth
 - если явно указан `VAULT_AUTH_METHOD=jwt`, но токен не передан, библиотека выбросит ошибку конфигурации
 
 ## 3. GitLab CI -> Vault JWT

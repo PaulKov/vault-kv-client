@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import warnings
 from typing import Optional
 
 from ..settings import VaultAuth, VaultJWTAuth, VaultKubernetesAuth, VaultSettings
@@ -37,6 +38,32 @@ def _get_jwt_from_env(
             return jwt
 
     return get_env(jwt_alias_key)
+
+
+def _kubernetes_auth_from_env(
+    *,
+    role: str,
+    mount_point: str,
+    jwt_key: str,
+    jwt_file_key: str,
+) -> VaultAuth:
+    return VaultAuth(
+        kubernetes=VaultKubernetesAuth(
+            role=role,
+            mount_point=mount_point,
+            jwt=get_env(jwt_key),
+            jwt_file=get_env(jwt_file_key) or "/var/run/secrets/kubernetes.io/serviceaccount/token",
+        )
+    )
+
+
+def _warn_legacy_kubernetes_jwt_alias() -> None:
+    warnings.warn(
+        "Legacy Kubernetes auth configuration detected: VAULT_AUTH_METHOD=jwt with VAULT_ROLE "
+        "is deprecated. Use VAULT_AUTH_METHOD=k8s instead.",
+        FutureWarning,
+        stacklevel=2,
+    )
 
 
 def settings_from_env(
@@ -104,9 +131,13 @@ def auth_from_env(
 
     auth_method = (get_env(auth_method_key) or "").strip().lower()
 
+    k8s_role = get_env(k8s_role_key)
+    k8s_mount = get_env(k8s_mount_key) or "k8s"
     jwt_role = get_env(jwt_role_key)
     jwt_mount_alias = get_env(jwt_mount_key)
     jwt_file = get_env(k8s_jwt_file_key)
+    jwt_alias = get_env(jwt_alias_key)
+    jwt_env_var_name = get_env(jwt_env_var_key)
     jwt = _get_jwt_from_env(
         jwt_key=k8s_jwt_key,
         jwt_env_var_key=jwt_env_var_key,
@@ -115,6 +146,21 @@ def auth_from_env(
     jwt_mount = get_env(k8s_mount_key) or jwt_mount_alias or "jwt"
 
     if auth_method == "jwt":
+        legacy_k8s_alias = bool(k8s_role) and not any(
+            [
+                bool(jwt_role),
+                bool(jwt_alias),
+                bool(jwt_env_var_name),
+            ]
+        )
+        if legacy_k8s_alias:
+            _warn_legacy_kubernetes_jwt_alias()
+            return _kubernetes_auth_from_env(
+                role=k8s_role,
+                mount_point=k8s_mount,
+                jwt_key=k8s_jwt_key,
+                jwt_file_key=k8s_jwt_file_key,
+            )
         if not jwt and not jwt_file:
             raise ValueError(
                 "Vault JWT auth requested but no JWT source found. "
@@ -129,38 +175,29 @@ def auth_from_env(
             )
         )
 
-    k8s_role = get_env(k8s_role_key)
-    k8s_mount = get_env(k8s_mount_key) or "k8s"
     if auth_method in {"kubernetes", "k8s"}:
         if k8s_role:
-            return VaultAuth(
-                kubernetes=VaultKubernetesAuth(
-                    role=k8s_role,
-                    mount_point=k8s_mount,
-                    jwt=get_env(k8s_jwt_key),
-                    jwt_file=get_env(k8s_jwt_file_key)
-                    or "/var/run/secrets/kubernetes.io/serviceaccount/token",
-                )
+            return _kubernetes_auth_from_env(
+                role=k8s_role,
+                mount_point=k8s_mount,
+                jwt_key=k8s_jwt_key,
+                jwt_file_key=k8s_jwt_file_key,
             )
         return None
 
     if k8s_role:
-        return VaultAuth(
-            kubernetes=VaultKubernetesAuth(
-                role=k8s_role,
-                mount_point=k8s_mount,
-                jwt=get_env(k8s_jwt_key),
-                jwt_file=get_env(k8s_jwt_file_key)
-                or "/var/run/secrets/kubernetes.io/serviceaccount/token",
-            )
+        return _kubernetes_auth_from_env(
+            role=k8s_role,
+            mount_point=k8s_mount,
+            jwt_key=k8s_jwt_key,
+            jwt_file_key=k8s_jwt_file_key,
         )
 
-    jwt_env_var_name = get_env(jwt_env_var_key)
     jwt_hints = any(
         [
             bool(jwt_role),
             bool(jwt_mount_alias),
-            bool(get_env(jwt_alias_key)),
+            bool(jwt_alias),
             bool(jwt_env_var_name),
             bool(jwt and not k8s_role),
             bool(jwt_file and not k8s_role),
