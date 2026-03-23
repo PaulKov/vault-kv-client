@@ -149,7 +149,6 @@ def auth_from_env(
         legacy_k8s_alias = bool(k8s_role) and not any(
             [
                 bool(jwt_role),
-                bool(jwt_mount_alias),
                 bool(jwt_alias),
                 bool(jwt_env_var_name),
             ]

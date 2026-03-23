@@ -89,6 +89,34 @@ def _settings():
     return VaultSettings(addr="https://vault.example", verify=True, namespace=None)
 
 
+@pytest.fixture(autouse=True)
+def clean_default_manager_env(monkeypatch):
+    monkeypatch.setattr(convenience_module, "_DEFAULT_VM", None)
+    for key in [
+        "VAULT_ADDR",
+        "VAULT_SERVER_URL",
+        "VAULT_VERIFY",
+        "VAULT_NAMESPACE",
+        "VAULT_SKIP_VERIFY",
+        "VAULT_CACERT",
+        "VAULT_CACERT_BYTES",
+        "VAULT_TOKEN",
+        "VAULT_ROLE_ID",
+        "VAULT_SECRET_ID",
+        "VAULT_AUTH_METHOD",
+        "VAULT_ROLE",
+        "VAULT_PATH",
+        "VAULT_JWT",
+        "VAULT_JWT_FILE",
+        "VAULT_AUTH_ROLE",
+        "VAULT_AUTH_PATH",
+        "VAULT_ID_TOKEN",
+        "VAULT_JWT_ENV_VAR",
+        "CI_JOB_JWT",
+    ]:
+        monkeypatch.delenv(key, raising=False)
+
+
 def test_jwt_auth_with_role_uses_hvac_jwt_login(monkeypatch):
     _patch_hvac(monkeypatch, FakeClient)
     vm = VaultManager(
@@ -159,7 +187,6 @@ def test_jwt_auth_still_requires_successful_authentication(monkeypatch):
 
 def test_get_default_manager_uses_legacy_jwt_k8s_env_contract(monkeypatch):
     _patch_hvac(monkeypatch, FakeClient)
-    monkeypatch.setattr(convenience_module, "_DEFAULT_VM", None)
     monkeypatch.setenv("VAULT_ADDR", "https://vault.example")
     monkeypatch.setenv("VAULT_AUTH_METHOD", "jwt")
     monkeypatch.setenv("VAULT_ROLE", "airflow-dev")

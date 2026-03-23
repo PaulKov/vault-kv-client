@@ -143,6 +143,23 @@ def test_auth_from_env_keeps_legacy_jwt_method_with_explicit_service_account_tok
     assert auth.kubernetes.jwt == "service-account-token"
 
 
+def test_auth_from_env_keeps_legacy_jwt_method_even_with_jwt_auth_path_present(monkeypatch):
+    monkeypatch.setenv("VAULT_AUTH_METHOD", "jwt")
+    monkeypatch.setenv("VAULT_ROLE", "airflow-dev")
+    monkeypatch.setenv("VAULT_PATH", "k8s")
+    monkeypatch.setenv("VAULT_AUTH_PATH", "jwt")
+    monkeypatch.setenv("VAULT_JWT", "service-account-token")
+
+    with pytest.warns(FutureWarning, match="deprecated"):
+        auth = auth_from_env()
+
+    assert auth is not None
+    assert auth.kubernetes is not None
+    assert auth.jwt is None
+    assert auth.kubernetes.mount_point == "k8s"
+    assert auth.kubernetes.jwt == "service-account-token"
+
+
 def test_auth_from_env_keeps_kubernetes_flow(monkeypatch):
     monkeypatch.setenv("VAULT_ROLE", "k8s-role")
     monkeypatch.setenv("VAULT_PATH", "k8s")
