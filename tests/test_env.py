@@ -112,6 +112,37 @@ def test_auth_from_env_requires_jwt_source_when_method_is_jwt(monkeypatch):
         auth_from_env()
 
 
+def test_auth_from_env_treats_legacy_jwt_method_with_vault_role_as_kubernetes(monkeypatch):
+    monkeypatch.setenv("VAULT_AUTH_METHOD", "jwt")
+    monkeypatch.setenv("VAULT_ROLE", "airflow-dev")
+    monkeypatch.setenv("VAULT_PATH", "k8s")
+
+    with pytest.warns(FutureWarning, match="VAULT_AUTH_METHOD=k8s"):
+        auth = auth_from_env()
+
+    assert auth is not None
+    assert auth.kubernetes is not None
+    assert auth.jwt is None
+    assert auth.kubernetes.role == "airflow-dev"
+    assert auth.kubernetes.mount_point == "k8s"
+    assert auth.kubernetes.jwt is None
+    assert auth.kubernetes.jwt_file == "/var/run/secrets/kubernetes.io/serviceaccount/token"
+
+
+def test_auth_from_env_keeps_legacy_jwt_method_with_explicit_service_account_token(monkeypatch):
+    monkeypatch.setenv("VAULT_AUTH_METHOD", "jwt")
+    monkeypatch.setenv("VAULT_ROLE", "airflow-dev")
+    monkeypatch.setenv("VAULT_PATH", "k8s")
+    monkeypatch.setenv("VAULT_JWT", "service-account-token")
+
+    with pytest.warns(FutureWarning, match="deprecated"):
+        auth = auth_from_env()
+
+    assert auth is not None
+    assert auth.kubernetes is not None
+    assert auth.kubernetes.jwt == "service-account-token"
+
+
 def test_auth_from_env_keeps_kubernetes_flow(monkeypatch):
     monkeypatch.setenv("VAULT_ROLE", "k8s-role")
     monkeypatch.setenv("VAULT_PATH", "k8s")
@@ -125,6 +156,32 @@ def test_auth_from_env_keeps_kubernetes_flow(monkeypatch):
     assert auth.kubernetes.role == "k8s-role"
     assert auth.kubernetes.mount_point == "k8s"
     assert auth.kubernetes.jwt == "service-account-token"
+
+
+def test_auth_from_env_accepts_k8s_auth_method(monkeypatch):
+    monkeypatch.setenv("VAULT_AUTH_METHOD", "k8s")
+    monkeypatch.setenv("VAULT_ROLE", "k8s-role")
+    monkeypatch.setenv("VAULT_PATH", "k8s")
+
+    auth = auth_from_env()
+
+    assert auth is not None
+    assert auth.kubernetes is not None
+    assert auth.jwt is None
+    assert auth.kubernetes.mount_point == "k8s"
+
+
+def test_auth_from_env_accepts_kubernetes_auth_method(monkeypatch):
+    monkeypatch.setenv("VAULT_AUTH_METHOD", "kubernetes")
+    monkeypatch.setenv("VAULT_ROLE", "k8s-role")
+    monkeypatch.setenv("VAULT_PATH", "k8s")
+
+    auth = auth_from_env()
+
+    assert auth is not None
+    assert auth.kubernetes is not None
+    assert auth.jwt is None
+    assert auth.kubernetes.mount_point == "k8s"
 
 
 def test_auth_from_env_keeps_approle_flow(monkeypatch):

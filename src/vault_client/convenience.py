@@ -31,7 +31,8 @@ def get_default_manager() -> VaultManager:
         VAULT_TOKEN
         Vault JWT auth: VAULT_AUTH_METHOD=jwt + VAULT_JWT/VAULT_ID_TOKEN/VAULT_JWT_ENV_VAR/VAULT_JWT_FILE
           (+ optional VAULT_AUTH_ROLE, VAULT_PATH/VAULT_AUTH_PATH)
-        Kubernetes auth: VAULT_AUTH_METHOD=kubernetes + VAULT_ROLE + VAULT_PATH
+        Kubernetes auth: VAULT_AUTH_METHOD=k8s + VAULT_ROLE + VAULT_PATH
+          (`kubernetes` is also supported; legacy `jwt` + VAULT_ROLE is deprecated)
           (+ optional VAULT_JWT/VAULT_JWT_FILE)
         AppRole: VAULT_ROLE_ID + VAULT_SECRET_ID
     """

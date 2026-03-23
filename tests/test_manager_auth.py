@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import vault_client.convenience as convenience_module
 import vault_client.manager as manager_module
 from vault_client.errors import VaultDependencyError
 from vault_client.manager import VaultManager
@@ -24,8 +25,10 @@ class FakeJWTAuthMethod:
 class FakeKubernetesAuthMethod:
     def __init__(self, client):
         self.client = client
+        self.calls = []
 
     def login(self, role, jwt, mount_point="kubernetes"):
+        self.calls.append({"role": role, "jwt": jwt, "mount_point": mount_point})
         if self.client.authenticate_on_login:
             self.client.authenticated = True
 
@@ -152,3 +155,23 @@ def test_jwt_auth_still_requires_successful_authentication(monkeypatch):
 
     with pytest.raises(VaultDependencyError, match="Vault authentication failed"):
         _ = vm.client
+
+
+def test_get_default_manager_uses_legacy_jwt_k8s_env_contract(monkeypatch):
+    _patch_hvac(monkeypatch, FakeClient)
+    monkeypatch.setattr(convenience_module, "_DEFAULT_VM", None)
+    monkeypatch.setenv("VAULT_ADDR", "https://vault.example")
+    monkeypatch.setenv("VAULT_AUTH_METHOD", "jwt")
+    monkeypatch.setenv("VAULT_ROLE", "airflow-dev")
+    monkeypatch.setenv("VAULT_PATH", "k8s")
+    monkeypatch.setenv("VAULT_JWT", "service-account-token")
+
+    with pytest.warns(FutureWarning, match="VAULT_AUTH_METHOD=k8s"):
+        vm = convenience_module.get_default_manager()
+
+    client = vm.client
+
+    assert client.auth.jwt.calls == []
+    assert client.auth.kubernetes.calls == [
+        {"role": "airflow-dev", "jwt": "service-account-token", "mount_point": "k8s"}
+    ]
