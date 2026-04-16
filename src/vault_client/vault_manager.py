@@ -12,7 +12,14 @@ This module remains for compatibility:
 from __future__ import annotations
 
 from .manager import VaultManager
-from .settings import VaultAuth, VaultSettings
+from .settings import VaultAuth, VaultJWTAuth, VaultSettings
 from .convenience import get_default_manager, get_creds
 
-__all__ = ["VaultManager", "VaultSettings", "VaultAuth", "get_default_manager", "get_creds"]
+__all__ = [
+    "VaultManager",
+    "VaultSettings",
+    "VaultAuth",
+    "VaultJWTAuth",
+    "get_default_manager",
+    "get_creds",
+]

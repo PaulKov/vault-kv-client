@@ -25,11 +25,15 @@ def get_default_manager() -> VaultManager:
 
     Reads (ENV first, then Airflow Variables as a fallback):
       Connection:
-        VAULT_ADDR, VAULT_NAMESPACE
+        VAULT_ADDR / VAULT_SERVER_URL, VAULT_NAMESPACE
         VAULT_SKIP_VERIFY / VAULT_CACERT / VAULT_CACERT_BYTES / VAULT_VERIFY
       Auth (one of):
         VAULT_TOKEN
-        Kubernetes auth: VAULT_AUTH_METHOD + VAULT_ROLE + VAULT_PATH (+ optional VAULT_JWT/VAULT_JWT_FILE)
+        Vault JWT auth: VAULT_AUTH_METHOD=jwt + VAULT_JWT/VAULT_ID_TOKEN/VAULT_JWT_ENV_VAR/VAULT_JWT_FILE
+          (+ optional VAULT_AUTH_ROLE, VAULT_PATH/VAULT_AUTH_PATH)
+        Kubernetes auth: VAULT_AUTH_METHOD=k8s + VAULT_ROLE + VAULT_PATH
+          (`kubernetes` is also supported; legacy `jwt` + VAULT_ROLE is deprecated)
+          (+ optional VAULT_JWT/VAULT_JWT_FILE)
         AppRole: VAULT_ROLE_ID + VAULT_SECRET_ID
     """
     global _DEFAULT_VM
@@ -38,7 +42,10 @@ def get_default_manager() -> VaultManager:
 
     # 1) Prefer ENV (Deckhouse/Helm friendly)
     settings = settings_from_env()
-    auth = auth_from_env()
+    try:
+        auth = auth_from_env()
+    except ValueError as e:
+        raise VaultNotConfiguredError(str(e)) from e
 
     # 2) Fallback to Airflow Variables (legacy patterns)
     if settings is None:
@@ -61,7 +68,8 @@ def get_default_manager() -> VaultManager:
             auth = VaultAuth(approle=(role_id, secret_id))
         else:
             raise VaultNotConfiguredError(
-                "Set VAULT_TOKEN, or Kubernetes auth (VAULT_ROLE+VAULT_PATH), or VAULT_ROLE_ID+VAULT_SECRET_ID"
+                "Set VAULT_TOKEN, Vault JWT auth env vars, Kubernetes auth "
+                "(VAULT_ROLE+VAULT_PATH), or VAULT_ROLE_ID+VAULT_SECRET_ID"
             )
 
     _DEFAULT_VM = VaultManager(settings=settings, auth=auth)
