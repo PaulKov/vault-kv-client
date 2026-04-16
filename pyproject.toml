@@ -3,31 +3,62 @@ requires = ["uv_build>=0.9.18,<0.10.0"]
 build-backend = "uv_build"
 
 [project]
-name = "vault-client"
-version = "0.0.0"
-description = "HashiCorp Vault KV v1/v2 helper library (hvac wrapper)"
+name = "vault-kv-client"
+version = "0.1.0"
+description = "Typed HashiCorp Vault KV helper library with pragmatic auth and env helpers."
 readme = "README.md"
 requires-python = ">=3.10"
+license = { file = "LICENSE" }
+authors = [{ name = "PaulKov" }]
+maintainers = [{ name = "PaulKov" }]
+keywords = ["vault", "hashicorp", "hvac", "secrets", "kubernetes", "jwt", "approle"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: Apache Software License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Typing :: Typed",
+  "Topic :: Security",
+  "Topic :: Software Development :: Libraries :: Python Modules",
+  "Topic :: System :: Systems Administration :: Authentication/Directory",
+]
 dependencies = [
   "hvac>=2.0,<3.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/PaulKov/vault-kv-client"
+Documentation = "https://paulkov.github.io/vault-kv-client/"
+Issues = "https://github.com/PaulKov/vault-kv-client/issues"
+Changelog = "https://github.com/PaulKov/vault-kv-client/blob/main/CHANGELOG.md"
+Source = "https://github.com/PaulKov/vault-kv-client"
+
 [project.optional-dependencies]
 airflow = [
-  # Optional: only if you want to rely on Airflow Variables provider at runtime.
-  # Prefer NOT to install this unless needed.
   "apache-airflow>=2.7",
 ]
 dev = [
+  "build>=1.2",
+  "mkdocs>=1.6",
+  "mkdocs-material>=9.5",
   "pytest>=8",
   "ruff>=0.6",
   "mypy>=1.10",
+  "twine>=5.1",
   "types-requests",
 ]
 
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+src = ["src", "tests"]
 
 [tool.mypy]
 python_version = "3.10"
@@ -37,5 +68,12 @@ warn_return_any = false
 disallow_untyped_defs = false
 no_implicit_optional = true
 
+[[tool.mypy.overrides]]
+module = ["airflow", "airflow.*", "hvac", "hvac.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.uv.build-backend]
+module-name = ["vault_kv_client", "vault_client"]

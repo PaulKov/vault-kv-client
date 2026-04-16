@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://github.com/PaulKov/vault-kv-client/tree/main/docs
+    about: Start with the public docs before opening a support request.
+  - name: Security report
+    url: https://github.com/PaulKov/vault-kv-client/security
+    about: Please use the private security workflow for vulnerabilities.

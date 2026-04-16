@@ -1,19 +1,21 @@
-"""Exceptions for vault-client."""
+"""Compatibility exports for the deprecated ``vault_client.errors`` module."""
 
 from __future__ import annotations
 
+from ._compat import warn_legacy_import
 
-class VaultClientError(Exception):
-    """Base exception for vault-client."""
+warn_legacy_import()
 
+from vault_kv_client.errors import (  # noqa: E402
+    SecretNotFoundError,
+    VaultClientError,
+    VaultDependencyError,
+    VaultNotConfiguredError,
+)
 
-class VaultNotConfiguredError(VaultClientError):
-    """Raised when required Vault configuration is missing."""
-
-
-class VaultDependencyError(VaultClientError):
-    """Raised when a required dependency is missing or misconfigured."""
-
-
-class SecretNotFoundError(VaultClientError):
-    """Raised when a secret path does not exist."""
+__all__ = [
+    "VaultClientError",
+    "VaultNotConfiguredError",
+    "VaultDependencyError",
+    "SecretNotFoundError",
+]

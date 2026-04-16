@@ -1,30 +1,37 @@
-"""vault-client public API.
-
-Import name: `vault_client`
-PyPI name: `vault-client`
-"""
+"""Compatibility layer for the deprecated ``vault_client`` package name."""
 
 from __future__ import annotations
 
-from .errors import (
+from ._compat import warn_legacy_import
+
+warn_legacy_import()
+
+from vault_kv_client import (  # noqa: E402
+    __version__,
     SecretNotFoundError,
+    VaultAuth,
     VaultClientError,
     VaultDependencyError,
+    VaultJWTAuth,
+    VaultKubernetesAuth,
+    VaultManager,
     VaultNotConfiguredError,
+    VaultSettings,
+    get_creds,
+    get_default_manager,
 )
-from .manager import VaultManager
-from .settings import VaultAuth, VaultJWTAuth, VaultSettings
-from .convenience import get_creds, get_default_manager
 
 __all__ = [
     "VaultManager",
     "VaultSettings",
     "VaultAuth",
     "VaultJWTAuth",
+    "VaultKubernetesAuth",
     "VaultClientError",
     "VaultNotConfiguredError",
     "VaultDependencyError",
     "SecretNotFoundError",
     "get_default_manager",
     "get_creds",
+    "__version__",
 ]

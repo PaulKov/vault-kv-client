@@ -1,25 +1,27 @@
-"""Backward-compatible module name.
-
-Some projects may have imported `VaultManager` from `vault_manager.py`.
-Prefer importing from `vault_client` package:
-
-    from vault_client import VaultManager
-
-This module remains for compatibility:
-    from vault_client.vault_manager import VaultManager
-"""
+"""Compatibility exports for the deprecated ``vault_client.vault_manager`` module."""
 
 from __future__ import annotations
 
-from .manager import VaultManager
-from .settings import VaultAuth, VaultJWTAuth, VaultSettings
-from .convenience import get_default_manager, get_creds
+from ._compat import warn_legacy_import
+
+warn_legacy_import()
+
+from vault_kv_client.vault_manager import (  # noqa: E402
+    VaultAuth,
+    VaultJWTAuth,
+    VaultKubernetesAuth,
+    VaultManager,
+    VaultSettings,
+    get_creds,
+    get_default_manager,
+)
 
 __all__ = [
     "VaultManager",
     "VaultSettings",
     "VaultAuth",
     "VaultJWTAuth",
+    "VaultKubernetesAuth",
     "get_default_manager",
     "get_creds",
 ]

@@ -1,33 +1,11 @@
-"""Airflow Variable provider.
-
-This module is optional: it imports Airflow lazily. If Airflow is not installed
-(or Variables are not available), functions return None.
-"""
+"""Compatibility wrapper for ``vault_client.providers.airflow``."""
 
 from __future__ import annotations
 
-from typing import Optional
+from .._compat import warn_legacy_import
 
+warn_legacy_import()
 
-def get_airflow_variable(key: str) -> Optional[str]:
-    # Airflow 2.x classic
-    try:
-        from airflow.models import Variable  # type: ignore
+from vault_kv_client.providers.airflow import get_airflow_variable  # noqa: E402
 
-        val = Variable.get(key, default_var=None)
-        if val:
-            return val
-        return None
-    except Exception:
-        pass
-
-    # Airflow SDK-style (some environments)
-    try:
-        from airflow.sdk import Variable  # type: ignore
-
-        val = Variable.get(key, None)
-        if val:
-            return val
-        return None
-    except Exception:
-        return None
+__all__ = ["get_airflow_variable"]

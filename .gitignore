@@ -7,6 +7,13 @@ build/
 .uv/
 .cache/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .test/
 .vscode/
 .DS_Store
+site/
+.coverage
+.coverage.*
+htmlcov/
+uv.lock
